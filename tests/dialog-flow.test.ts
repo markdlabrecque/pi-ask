@@ -12,6 +12,7 @@ import {
 const CHECKED_SPEED_RE = /^✓ 1\. Speed/;
 const UNCHECKED_SAFETY_RE = /^☐ 2\. Safety/;
 const PREVIEW_TITLE_RE = /1\. Compact:\nA dense list/;
+const FAST_PATH_RE = /Fast path/;
 const HAS_UI = "hasUI";
 const noop = () => {
 	// intentional test callback
@@ -172,6 +173,52 @@ test("dismissing any dialog cancels the flow like the TUI, keeping earlier answe
 	assert.equal(result.questions.length, 2);
 	assert.deepEqual(Object.keys(result.answers), ["goal"]);
 });
+
+test("dismissing a multi toggle loop keeps the options already toggled on", async () => {
+	const { ui } = scriptedUi([pick("Speed"), undefined]);
+
+	const result = await runDialogAskFlow(
+		ui,
+		createInitialState(params("multi"))
+	);
+
+	assert.equal(result.cancelled, true);
+	assert.deepEqual(result.answers.goal?.values, ["speed"]);
+});
+
+test("dismissing the multi custom input keeps the options already toggled on", async () => {
+	const { ui } = scriptedUi([pick("Speed"), pick("Type your own"), undefined]);
+
+	const result = await runDialogAskFlow(
+		ui,
+		createInitialState(params("multi"))
+	);
+
+	assert.equal(result.cancelled, true);
+	assert.deepEqual(result.answers.goal?.values, ["speed"]);
+});
+
+test("dismissing a multi toggle loop with nothing toggled keeps no answer", async () => {
+	const { ui } = scriptedUi([undefined]);
+
+	const result = await runDialogAskFlow(
+		ui,
+		createInitialState(params("multi"))
+	);
+
+	assert.equal(result.cancelled, true);
+	assert.deepEqual(result.answers, {});
+});
+
+for (const type of ["single", "multi"] as const) {
+	test(`${type} question titles omit option preview text`, async () => {
+		const { calls, ui } = scriptedUi([undefined]);
+
+		await runDialogAskFlow(ui, createInitialState(params(type)));
+
+		assert.doesNotMatch(calls[0]?.title ?? "", FAST_PATH_RE);
+	});
+}
 
 test("dismissing the custom text input cancels the flow", async () => {
 	const { ui } = scriptedUi([pick("Type your own"), undefined]);

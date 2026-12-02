@@ -278,7 +278,7 @@ Outside TUI mode, when `ctx.hasUI` is true and the standard `ctx.ui.select` / `c
 - `multi` questions use a toggle loop: the same `select` dialog repeats with `✓` / `☐` marks on each option plus a `Done` entry; picking an option toggles it and picking `Done` submits that question
 - the synthetic `Type your own` entry is offered as in the TUI; picking it opens an `input` dialog; in `multi`, picking a checked custom entry unchecks it
 - an empty custom text in `single` re-asks the question
-- dismissing any dialog (or the tool call being aborted) cancels the flow with the TUI cancellation shape: `cancelled: true`, `mode: "submit"`, and the answers committed so far
+- dismissing any dialog (or the tool call being aborted) cancels the flow with the TUI cancellation shape: `cancelled: true`, `mode: "submit"`, and the partial answers kept as in the TUI: earlier answered questions plus any options already toggled on in an unfinished `multi` question
 - the dialog fallback has no notes, elaboration, settings, or question-type switching; it always finishes in `submit` mode
 - the remote `pi.events` contract and question-waiting notifications are TUI-flow only
 

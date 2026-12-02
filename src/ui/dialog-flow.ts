@@ -42,6 +42,11 @@ interface DialogEntry {
 	label: string;
 }
 
+interface QuestionOutcome {
+	answer: AskStateAnswer;
+	cancelled: boolean;
+}
+
 interface DialogContext {
 	opts: ExtensionUIDialogOptions;
 	question: AskQuestion;
@@ -80,14 +85,14 @@ export async function runDialogAskFlow(
 	let state = initialState;
 	for (const [questionIndex, question] of state.questions.entries()) {
 		const context = { opts, question, questionIndex, state, ui };
-		const answer =
+		const outcome =
 			question.type === "multi"
 				? await askMultiQuestion(context)
 				: await askSingleQuestion(context);
-		if (!answer) {
+		state = withAnswer(state, question.id, outcome.answer);
+		if (outcome.cancelled) {
 			return toAskResult({ ...state, cancelled: true, completed: true });
 		}
-		state = withAnswer(state, question.id, answer);
 	}
 	return toAskResult({ ...state, completed: true, mode: "submit" });
 }
@@ -109,7 +114,7 @@ export function formatDialogTitle(
 		lines.unshift(state.title);
 	}
 	for (const [index, option] of question.options.entries()) {
-		if (option.preview) {
+		if (question.type === "preview" && option.preview) {
 			lines.push("", `${index + 1}. ${option.label}:`, option.preview);
 		}
 	}
@@ -139,7 +144,8 @@ export function formatDialogOptionLabel(
 
 async function askSingleQuestion(
 	context: DialogContext
-): Promise<AskStateAnswer | undefined> {
+): Promise<QuestionOutcome> {
+	const cancelled = { answer: emptyAnswer(), cancelled: true };
 	const entries = getRenderableOptions(context.question).map(
 		(option, index) => ({
 			label: formatDialogOptionLabel(option, index),
@@ -149,36 +155,42 @@ async function askSingleQuestion(
 	for (;;) {
 		const choice = await pickEntry(context, entries);
 		if (choice?.kind !== "option") {
-			return;
+			return cancelled;
 		}
 		if (!choice.option.isCustomOption) {
-			return setSingleSelection(emptyAnswer(), choice.option, choice.index);
+			return {
+				answer: setSingleSelection(emptyAnswer(), choice.option, choice.index),
+				cancelled: false,
+			};
 		}
 		const text = await askCustomText(context);
 		if (text === undefined) {
-			return;
+			return cancelled;
 		}
 		if (text.trim()) {
-			return saveCustomText(emptyAnswer(), text, "single");
+			return {
+				answer: saveCustomText(emptyAnswer(), text, "single"),
+				cancelled: false,
+			};
 		}
 	}
 }
 
 async function askMultiQuestion(
 	context: DialogContext
-): Promise<AskStateAnswer | undefined> {
+): Promise<QuestionOutcome> {
 	let answer = emptyAnswer();
 	for (;;) {
 		const choice = await pickEntry(context, buildMultiEntries(context, answer));
 		if (!choice) {
-			return;
+			return { answer, cancelled: true };
 		}
 		if (choice.kind === "done") {
-			return answer;
+			return { answer, cancelled: false };
 		}
 		const next = await toggleMultiChoice(context, answer, choice);
 		if (!next) {
-			return;
+			return { answer, cancelled: true };
 		}
 		answer = next;
 	}
