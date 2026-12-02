@@ -19,6 +19,7 @@ import { AskParamsSchema } from "./schema.ts";
 import { prepareAskParams } from "./state/normalize.ts";
 import type { AskParams } from "./types.ts";
 import { runAskFlow } from "./ui/controller.ts";
+import { canUseDialogFlow, runDialogAskFlow } from "./ui/dialog-flow.ts";
 
 export function registerAskTool(
 	pi: ExtensionAPI,
@@ -52,7 +53,7 @@ async function executeAskTool(
 	pi: Pick<ExtensionAPI, "appendEntry">,
 	toolCallId: string,
 	params: AskParams,
-	_signal: AbortSignal | undefined,
+	signal: AbortSignal | undefined,
 	_onUpdate: unknown,
 	ctx: ExtensionContext,
 	remoteAsk?: RemoteAskRuntime
@@ -70,7 +71,13 @@ async function executeAskTool(
 		sourceEntryId: toolCallId,
 	});
 	if (ctx.mode !== "tui") {
-		return nonInteractiveResponse(validation.state);
+		if (!canUseDialogFlow(ctx)) {
+			return nonInteractiveResponse(validation.state);
+		}
+		const result = await runDialogAskFlow(ctx.ui, validation.state, {
+			signal,
+		});
+		return successfulResponse(result);
 	}
 	ctx.ui.setWorkingVisible(false);
 	try {
