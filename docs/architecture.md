@@ -14,7 +14,7 @@ The codebase is split so the implementation reads through file boundaries and na
 ### Tool surface
 
 - `src/index.ts` — extension entrypoint
-- `src/ask-tool.ts` — tool registration, non-interactive fallback, transcript rendering, ask payload capture
+- `src/ask-tool.ts` — tool registration, TUI / dialog / non-interactive routing, transcript rendering, ask payload capture
 - `src/answer-commands.ts` — `/answer`, `/answer:again`, and `/ask:replay` command wiring
 - `src/answer-extraction.ts` — configured, session-scope-aware extraction model selection, synthetic `ask_user` tool-call extraction, and tolerant text fallback
 - `src/ask-payload-store.ts` — branch-aware persisted ask payload lookup
@@ -47,6 +47,7 @@ The codebase is split so the implementation reads through file boundaries and na
 
 - `src/ui/controller.ts` — connects key input, editor lifecycle, live config subscription, dirty-dismiss confirmation, and pure state transitions
 - `src/ui/input.ts` — raw input to commands using resolved context-aware config-backed keymaps
+- `src/ui/dialog-flow.ts` — standard-dialog (`select` / `input`) fallback for non-TUI modes with UI, such as RPC; reuses state answer helpers and `toAskResult`
 - `src/ui/dismiss-guard.ts` — pure helpers for dirty-flow exit confirmation behavior
 - `src/ui/render.ts` and `src/ui/render-*.ts` — screen rendering, including config-backed footer/keymap hints
 - `src/ui/settings-list.ts` / `src/ui/show-settings.ts` — lightweight ask settings list rendering and launcher
@@ -92,6 +93,7 @@ The codebase is split so the implementation reads through file boundaries and na
 - legacy root config files are read as a fallback only when the current config file is absent; disk is left untouched
 - invalid config files are left untouched; defaults are loaded for the session with a notice
 - live config updates can affect an in-progress ask flow immediately
+- the dialog fallback is chosen by capability (`hasUI` plus `select` / `input`) only after the TUI form is ruled out, and returns the same `AskResult` shape as the TUI
 - remote ask submissions must be explicit `answer` or `cancel` responses; pi-ask validates ids/values but never infers approve/deny semantics from labels or option values
 
 ## Documentation rule

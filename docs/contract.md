@@ -268,7 +268,21 @@ Dirty dismiss:
 
 ## Non-TUI and non-interactive modes
 
-The rich ask flow uses `ctx.ui.custom()` and opens only in TUI mode. In print, JSON, RPC, or any other non-TUI mode, the tool returns a `Needs user input: ask_user requires interactive TUI mode.` message in `content` and a cancelled result in `details` instead of opening custom UI.
+The rich ask flow uses `ctx.ui.custom()` and opens only in TUI mode.
+
+Outside TUI mode, when `ctx.hasUI` is true and the standard `ctx.ui.select` / `ctx.ui.input` dialogs are available (for example Pi RPC mode, where clients such as Orca render them as answer cards), the tool runs a dialog fallback instead:
+
+- questions are asked one after another, one `select` dialog per question; the dialog title carries the ask title, question label, a `n/total` counter, and the prompt
+- option entries are numbered and include `(recommended)` and the description when present
+- `single` and `preview` questions answer with one pick; `preview` questions list every option's preview text in the dialog title
+- `multi` questions use a toggle loop: the same `select` dialog repeats with `✓` / `☐` marks on each option plus a `Done` entry; picking an option toggles it and picking `Done` submits that question
+- the synthetic `Type your own` entry is offered as in the TUI; picking it opens an `input` dialog; in `multi`, picking a checked custom entry unchecks it
+- an empty custom text in `single` re-asks the question
+- dismissing any dialog (or the tool call being aborted) cancels the flow with the TUI cancellation shape: `cancelled: true`, `mode: "submit"`, and the partial answers kept as in the TUI: earlier answered questions plus any options already toggled on in an unfinished `multi` question
+- the dialog fallback has no notes, elaboration, settings, or question-type switching; it always finishes in `submit` mode
+- the remote `pi.events` contract and question-waiting notifications are TUI-flow only
+
+In print, JSON, or any other mode without dialogs, the tool returns a `Needs user input: ask_user requires interactive TUI mode.` message in `content` and a cancelled result in `details` instead of opening UI.
 
 The public tool schema requires question `id` and `prompt` plus option `value` and `label`, and it restricts question `type` to `single`, `multi`, or `preview`, so malformed structural fields fail before execution. The tool still validates trimmed text, uniqueness, option counts, and preview requirements during execution and returns structured issues for those failures. Result rendering falls back to Pi's raw tool-error text when schema validation prevents execution.
 
